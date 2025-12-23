@@ -6,7 +6,7 @@ export default function RestTimer() {
   const [isActive, setIsActive] = useState(false);
 
   useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
+    let interval: number | null = null;
     if (isActive && seconds > 0) {
       interval = setInterval(() => {
         setSeconds((prev) => prev - 1);
