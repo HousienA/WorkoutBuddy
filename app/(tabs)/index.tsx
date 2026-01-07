@@ -1,11 +1,19 @@
-import { StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { Text, View } from 'react-native'; 
-import { Link, useRouter } from 'expo-router';
+import { useWorkout } from '@/src/context/WorkoutContext';
 import { Ionicons } from '@expo/vector-icons';
-import { WORKOUT_TEMPLATES } from '@/src/data/dummyData';
+import { Link, useRouter } from 'expo-router';
+import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { templates, copyTemplate } = useWorkout();
+
+  const handleCopy = (id: string) => {
+    copyTemplate(id);
+  };
+
+  const handleEdit = (id: string) => {
+    router.push(`/template/${id}/edit`);
+  };
 
   return (
     <View style={styles.container}>
@@ -27,27 +35,37 @@ export default function HomeScreen() {
 
       {/* Sektion: Templates List */}
       <Text style={styles.sectionHeader}>My Templates</Text>
-      
+
       <FlatList
-        data={WORKOUT_TEMPLATES}
+        data={templates}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContent}
         renderItem={({ item }) => (
-          <Link href={{ pathname: "/workout", params: { templateId: item.id } }} asChild>
-            <TouchableOpacity style={styles.templateCard}>
-              <View>
-                <Text style={styles.templateName}>{item.name}</Text>
-                <Text style={styles.templateMuscles}>{item.muscles}</Text>
-              </View>
-              <View style={styles.exerciseBadge}>
-                <Text style={styles.badgeText}>{item.count} exercises</Text>
-                <Ionicons name="chevron-forward" size={20} color="#999" />
-              </View>
-            </TouchableOpacity>
-          </Link>
+          <View style={styles.cardContainer}>
+            <Link href={{ pathname: "/workout", params: { templateId: item.id } }} asChild>
+              <TouchableOpacity style={styles.templateCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.templateName}>{item.name}</Text>
+                  <Text style={styles.templateMuscles}>{item.muscles}</Text>
+                </View>
+                <View style={styles.exerciseBadge}>
+                  <Text style={styles.badgeText}>{item.exercises.length} exercises</Text>
+                  <Ionicons name="chevron-forward" size={20} color="#999" />
+                </View>
+              </TouchableOpacity>
+            </Link>
+            <View style={styles.actionButtons}>
+              <TouchableOpacity style={styles.iconButton} onPress={() => handleEdit(item.id)}>
+                <Ionicons name="pencil" size={20} color="#007AFF" />
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.iconButton} onPress={() => handleCopy(item.id)}>
+                <Ionicons name="copy-outline" size={20} color="#007AFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
         )}
       />
-      
+
       {/* Flytande knapp för att skapa ny template */}
       <TouchableOpacity style={styles.fab}>
         <Ionicons name="add" size={30} color="white" />
@@ -143,6 +161,15 @@ const styles = StyleSheet.create({
     color: '#007AFF',
     marginRight: 8,
     fontWeight: '500',
+  },
+  actionButtons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingRight: 10
+  },
+  iconButton: {
+    padding: 8,
+    marginLeft: 5
   },
   fab: {
     position: 'absolute',
