@@ -2,6 +2,7 @@ import React, { createContext, ReactNode, useContext, useEffect, useState } from
 import { WorkoutTemplate } from '../models/types';
 import { StorageService } from '../services/StorageService';
 
+
 interface WorkoutContextType {
     templates: WorkoutTemplate[];
     isLoading: boolean;
@@ -10,10 +11,13 @@ interface WorkoutContextType {
     deleteTemplate: (id: string) => void;
     copyTemplate: (id: string) => void;
     getTemplate: (id: string) => WorkoutTemplate | undefined;
+    createTemplate: () => string;
     refreshTemplates: () => Promise<void>;
 }
 
 const WorkoutContext = createContext<WorkoutContextType | undefined>(undefined);
+
+
 
 export const useWorkout = () => {
     const context = useContext(WorkoutContext);
@@ -22,6 +26,8 @@ export const useWorkout = () => {
     }
     return context;
 };
+
+
 
 interface WorkoutProviderProps {
     children: ReactNode;
@@ -43,6 +49,7 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
         setIsLoading(false);
     };
 
+
     const saveAndSetTemplates = async (newTemplates: WorkoutTemplate[]) => {
         setTemplates(newTemplates);
         await StorageService.saveTemplates(newTemplates);
@@ -61,9 +68,15 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
     };
 
     const deleteTemplate = (id: string) => {
-        const newTemplates = templates.filter((t) => t.id !== id);
-        saveAndSetTemplates(newTemplates);
+        console.log('Deleting:', id);
+        setTemplates((currentTemplates) => {
+            const newTemplates = currentTemplates.filter((t) => t.id !== id);
+            StorageService.saveTemplates(newTemplates);
+            
+            return newTemplates; 
+        });
     };
+
 
     const copyTemplate = (id: string) => {
         const templateToCopy = templates.find((t) => t.id === id);
@@ -82,6 +95,21 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
         return templates.find((t) => t.id === id);
     };
 
+    const createTemplate = (): string => {
+    const newId = Date.now().toString();
+    const newTemplate: WorkoutTemplate = {
+        id: newId,
+        name: 'New Workout',
+        muscles: 'Mixed',
+        exercises: []
+    };
+    // Använd din befintliga helper för att spara
+    const newTemplates = [...templates, newTemplate];
+    saveAndSetTemplates(newTemplates);
+    return newId;
+};
+
+
     return (
         <WorkoutContext.Provider
             value={{
@@ -92,6 +120,7 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
                 deleteTemplate,
                 copyTemplate,
                 getTemplate,
+                createTemplate,
                 refreshTemplates: loadData,
             }}
         >

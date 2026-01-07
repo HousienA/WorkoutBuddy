@@ -10,12 +10,15 @@ export const useEditTemplateViewModel = (templateId: string) => {
     const initialTemplate = getTemplate(templateId);
     const [template, setTemplate] = useState<WorkoutTemplate | undefined>(initialTemplate);
 
-    const removeExercise = useCallback((exerciseId: string) => {
+    const removeExercise = (exerciseId: string) => {
         if (!template) return;
 
+
         const updatedExercises = template.exercises.filter(e => e.id !== exerciseId);
-        setTemplate({ ...template, exercises: updatedExercises });
-    }, [template]);
+
+
+        updateTemplate(templateId, { exercises: updatedExercises });
+    };
 
     const saveChanges = useCallback(() => {
         if (template && initialTemplate) {
