@@ -1,7 +1,7 @@
 import { useWorkout } from '@/src/context/WorkoutContext';
 import { useExerciseSearchViewModel } from '@/src/viewmodels/useExerciseSearchViewModel';
 import { Ionicons } from '@expo/vector-icons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function SearchExerciseScreen() {
@@ -45,6 +45,7 @@ export default function SearchExerciseScreen() {
 
     return (
         <View style={styles.container}>
+            <Stack.Screen options={{ title: 'Search exercise' }} />
             <View style={styles.searchContainer}>
                 <Ionicons name="search" size={20} color="#666" style={styles.searchIcon} />
                 <TextInput

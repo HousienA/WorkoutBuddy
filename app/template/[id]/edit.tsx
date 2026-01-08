@@ -3,7 +3,7 @@ import { useWorkout } from '@/src/context/WorkoutContext';
 import { Exercise } from '@/src/models/types';
 import { useEditTemplateViewModel } from '@/src/viewmodels/useEditTemplateViewModel';
 import { Ionicons } from '@expo/vector-icons';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
+import { Link, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
@@ -47,6 +47,7 @@ export default function EditTemplateScreen() {
 
     return (
         <View style={styles.container}>
+            <Stack.Screen options={{ title: `Editing template ${name || '...'}` }} />
             <View style={styles.header}>
                 <View>
                     <Text style={styles.label}>Template Name</Text>
