@@ -1,47 +1,73 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASE_URL, RAPID_API_HOST, RAPID_API_KEY } from '../constants/Api';
 import { Exercise } from '../models/types';
 
+const QUERY_CACHE_KEY = '@query_cache_v4';
+
 export const ExerciseService = {
     searchExercises: async (query: string): Promise<Exercise[]> => {
-        if (!query) return [];
+        if (!query || query.length < 3) return [];
 
-        // If the key is still a placeholder, return mock data to avoid API errors during dev
-        if (RAPID_API_KEY === 'YOUR_RAPID_API_KEY_HERE') {
-            console.warn('Using mock data because API Key is missing.');
-            return [
-                { id: 'mock1', name: `Mock: ${query} Push Up`, bodyPart: 'chest', target: 'pectorals', sets: 3, reps: 10, weight: 0 },
-                { id: 'mock2', name: `Mock: ${query} Pull Up`, bodyPart: 'back', target: 'lats', sets: 3, reps: 8, weight: 0 },
-            ];
-        }
-
-        const url = `${BASE_URL}/exercises/name/${query.toLowerCase()}`;
-        const options = {
-            method: 'GET',
-            headers: {
-                'x-rapidapi-key': RAPID_API_KEY,
-                'x-rapidapi-host': RAPID_API_HOST,
-            },
-        };
+        const lowerQ = query.toLowerCase();
 
         try {
-            constresponse = await fetch(url, options);
+            const rawCache = await AsyncStorage.getItem(QUERY_CACHE_KEY);
+            const cache = rawCache ? JSON.parse(rawCache) : {};
+
+            // Check if query exists in cache
+            if (cache[lowerQ]) {
+                console.log(`[Cache Hit] Returning results for "${lowerQ}"`);
+                return cache[lowerQ];
+            }
+
+            // Fetch from API if not cached
+            console.log(`[API Fetch] Searching for "${lowerQ}"...`);
+
+            const url = `${BASE_URL}/api/v1/exercises/search?search=${encodeURIComponent(lowerQ)}&limit=50`;
+            const options = {
+                method: 'GET',
+                headers: {
+                    'x-rapidapi-key': RAPID_API_KEY,
+                    'x-rapidapi-host': RAPID_API_HOST,
+                },
+            };
+
+            const response = await fetch(url, options);
+            if (!response.ok) {
+                if (response.status === 429) console.error("API Rate Limit Exceeded");
+                return [];
+            }
+
             const data = await response.json();
 
-            // Map API response to our Exercise model
-            // API returns: { id, name, bodyPart, target, equipment, gifUrl, ... }
-            return data.slice(0, 20).map((item: any) => ({
-                id: item.id,
+            const exercisesArray = data.data || data;
+
+            if (!Array.isArray(exercisesArray)) {
+                console.error("API returned non-array:", data);
+                return [];
+            }
+
+            const mapped: Exercise[] = exercisesArray.slice(0, 50).map((item: any) => ({
+                id: item.exerciseId || item.id,
                 name: item.name,
-                bodyPart: item.bodyPart,
-                target: item.target,
-                equipment: item.equipment,
-                gifUrl: item.gifUrl,
-                sets: 3, // Defaults
-                reps: 10,
-                weight: 0,
+                bodyPart: item.bodyPart || 'unknown',
+                target: item.target || 'unknown',
+                equipment: item.equipment || 'unknown',
+                imageUrl: item.imageUrl,
+                gifUrl: item.gifUrl || item.imageUrl,
+                videoUrl: item.videoUrl,
+                instructions: item.instructions,
+                targetSets: 3,
+                setsData: Array.from({ length: 3 }, () => ({ reps: 10, weight: 0 }))
             }));
+
+            cache[lowerQ] = mapped;
+            await AsyncStorage.setItem(QUERY_CACHE_KEY, JSON.stringify(cache));
+
+            return mapped;
+
         } catch (error) {
-            console.error('Error fetching exercises:', error);
+            console.error('Error in searchExercises:', error);
             return [];
         }
     },

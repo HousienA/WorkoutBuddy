@@ -13,6 +13,8 @@ interface WorkoutContextType {
     getTemplate: (id: string) => WorkoutTemplate | undefined;
     createTemplate: () => string;
     refreshTemplates: () => Promise<void>;
+    completedWorkouts: any[];
+    finishWorkout: (template: WorkoutTemplate) => void;
 }
 
 const WorkoutContext = createContext<WorkoutContextType | undefined>(undefined);
@@ -35,6 +37,7 @@ interface WorkoutProviderProps {
 
 export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) => {
     const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+    const [completedWorkouts, setCompletedWorkouts] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     // Load templates on mount
@@ -45,7 +48,9 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
     const loadData = async () => {
         setIsLoading(true);
         const data = await StorageService.loadTemplates();
+        const history = await StorageService.loadCompletedWorkouts();
         setTemplates(data);
+        setCompletedWorkouts(history);
         setIsLoading(false);
     };
 
@@ -72,8 +77,8 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
         setTemplates((currentTemplates) => {
             const newTemplates = currentTemplates.filter((t) => t.id !== id);
             StorageService.saveTemplates(newTemplates);
-            
-            return newTemplates; 
+
+            return newTemplates;
         });
     };
 
@@ -96,24 +101,38 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
     };
 
     const createTemplate = (): string => {
-    const newId = Date.now().toString();
-    const newTemplate: WorkoutTemplate = {
-        id: newId,
-        name: 'New Workout',
-        muscles: 'Mixed',
-        exercises: []
+        const newId = Date.now().toString();
+        const newTemplate: WorkoutTemplate = {
+            id: newId,
+            name: 'New Workout',
+            muscles: 'Mixed',
+            exercises: []
+        };
+        const newTemplates = [...templates, newTemplate];
+        saveAndSetTemplates(newTemplates);
+        return newId;
     };
-    // Använd din befintliga helper för att spara
-    const newTemplates = [...templates, newTemplate];
-    saveAndSetTemplates(newTemplates);
-    return newId;
-};
+
+    const finishWorkout = (template: WorkoutTemplate) => {
+        const completed = {
+            id: Date.now().toString(),
+            templateId: template.id,
+            templateName: template.name,
+            muscles: template.muscles,
+            exercises: template.exercises,
+            date: new Date().toISOString()
+        };
+        const newHistory = [...completedWorkouts, completed];
+        setCompletedWorkouts(newHistory);
+        StorageService.saveCompletedWorkouts(newHistory);
+    };
 
 
     return (
         <WorkoutContext.Provider
             value={{
                 templates,
+                completedWorkouts,
                 isLoading,
                 addTemplate,
                 updateTemplate,
@@ -121,6 +140,7 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
                 copyTemplate,
                 getTemplate,
                 createTemplate,
+                finishWorkout,
                 refreshTemplates: loadData,
             }}
         >

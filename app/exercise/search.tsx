@@ -2,7 +2,7 @@ import { useWorkout } from '@/src/context/WorkoutContext';
 import { useExerciseSearchViewModel } from '@/src/viewmodels/useExerciseSearchViewModel';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 export default function SearchExerciseScreen() {
     const router = useRouter();
@@ -13,20 +13,13 @@ export default function SearchExerciseScreen() {
     const { getTemplate, updateTemplate } = useWorkout();
 
     const handleAddExercise = (exercise: any) => {
-        // We need to add this exercise to the template.
-        // Ideally we'd use useEditTemplateViewModel but that hook is scoped to the edit screen.
-        // For simplicity, we can just update the context directly here for now, or use a sophisticated state management.
-        // Given the MVVM request, logic should be in ViewModel/Service.
-        // Let's interact with the Context (VM Provider) directly to update.
-
         const template = getTemplate(templateId);
         if (template) {
             const newExercise = {
                 ...exercise,
                 id: `${exercise.id}-${Date.now()}`,
-                sets: 3,
-                reps: 10,
-                weight: 0
+                targetSets: 3,
+                setsData: Array.from({ length: 3 }, () => ({ reps: 10, weight: 0 }))
             };
             const updatedExercises = [...template.exercises, newExercise];
             updateTemplate(templateId, { exercises: updatedExercises });
@@ -35,17 +28,14 @@ export default function SearchExerciseScreen() {
     };
 
     const handleManualAdd = () => {
-        // TODO: Implement manual add screen/modal
-        // For now, let's just add a generic "Custom Exercise"
         const template = getTemplate(templateId);
         if (template) {
             const newExercise = {
                 id: `custom-${Date.now()}`,
                 name: query || "Custom Exercise",
                 bodyPart: "custom",
-                sets: 3,
-                reps: 10,
-                weight: 0
+                targetSets: 3,
+                setsData: Array.from({ length: 3 }, () => ({ reps: 10, weight: 0 }))
             };
             const updatedExercises = [...template.exercises, newExercise];
             updateTemplate(templateId, { exercises: updatedExercises });
@@ -84,8 +74,17 @@ export default function SearchExerciseScreen() {
                     }
                     renderItem={({ item }) => (
                         <TouchableOpacity style={styles.item} onPress={() => handleAddExercise(item)}>
-                            <Text style={styles.itemName}>{item.name}</Text>
-                            <Text style={styles.itemMeta}>{item.bodyPart} • {item.target}</Text>
+                            {item.gifUrl ? (
+                                <Image source={{ uri: item.gifUrl }} style={styles.itemImage} />
+                            ) : (
+                                <View style={styles.placeholderImage}>
+                                    <Ionicons name="barbell-outline" size={24} color="#ccc" />
+                                </View>
+                            )}
+                            <View style={styles.itemInfo}>
+                                <Text style={styles.itemName}>{item.name}</Text>
+                                <Text style={styles.itemMeta}>{item.bodyPart} • {item.target}</Text>
+                            </View>
                             <Ionicons name="add-circle-outline" size={24} color="#007AFF" />
                         </TouchableOpacity>
                     )}
@@ -109,12 +108,30 @@ const styles = StyleSheet.create({
     searchIcon: { marginRight: 10 },
     searchInput: { flex: 1, height: '100%', fontSize: 16 },
     item: {
-        padding: 15,
+        padding: 10,
         borderBottomWidth: 1,
         borderBottomColor: '#eee',
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center'
+    },
+    itemImage: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        marginRight: 15,
+        backgroundColor: '#f0f0f0'
+    },
+    placeholderImage: {
+        width: 50,
+        height: 50,
+        borderRadius: 25,
+        marginRight: 15,
+        backgroundColor: '#f0f0f0',
+        justifyContent: 'center',
+        alignItems: 'center'
+    },
+    itemInfo: {
+        flex: 1
     },
     itemName: { fontSize: 16, fontWeight: '600' },
     itemMeta: { fontSize: 12, color: '#666' },

@@ -1,52 +1,93 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { useWorkout } from '../context/WorkoutContext';
-import { Exercise, WorkoutTemplate } from '../models/types';
+import { Exercise } from '../models/types';
 
 export const useEditTemplateViewModel = (templateId: string) => {
-    const { getTemplate, updateTemplate } = useWorkout();
+    const { templates, updateTemplate } = useWorkout();
     const router = useRouter();
 
-    const initialTemplate = getTemplate(templateId);
-    const [template, setTemplate] = useState<WorkoutTemplate | undefined>(initialTemplate);
+    const template = templates.find(t => t.id === templateId);
 
     const removeExercise = (exerciseId: string) => {
         if (!template) return;
-
-
         const updatedExercises = template.exercises.filter(e => e.id !== exerciseId);
+        updateTemplate(templateId, { exercises: updatedExercises });
+    };
 
+    const addSet = (exerciseId: string) => {
+        if (!template) return;
+        const updatedExercises = template.exercises.map(e => {
+            if (e.id === exerciseId) {
+                const lastSet = e.setsData && e.setsData.length > 0 ? e.setsData[e.setsData.length - 1] : { reps: 0, weight: 0 };
+                const newSetsData = [...(e.setsData || []), { ...lastSet }];
+                return {
+                    ...e,
+                    setsData: newSetsData,
+                    targetSets: newSetsData.length
+                };
+            }
+            return e;
+        });
+        updateTemplate(templateId, { exercises: updatedExercises });
+    };
 
+    const removeSet = (exerciseId: string, setIndex: number) => {
+        if (!template) return;
+        const updatedExercises = template.exercises.map(e => {
+            if (e.id === exerciseId && e.setsData) {
+                const newSetsData = e.setsData.filter((_, index) => index !== setIndex);
+                return {
+                    ...e,
+                    setsData: newSetsData,
+                    targetSets: newSetsData.length
+                };
+            }
+            return e;
+        });
+        updateTemplate(templateId, { exercises: updatedExercises });
+    };
+
+    const updateSet = (exerciseId: string, setIndex: number, field: 'reps' | 'weight', value: number) => {
+        if (!template) return;
+        const updatedExercises = template.exercises.map(e => {
+            if (e.id === exerciseId && e.setsData) {
+                const newSetsData = e.setsData.map((s, index) => {
+                    if (index === setIndex) {
+                        return { ...s, [field]: value };
+                    }
+                    return s;
+                });
+                return { ...e, setsData: newSetsData };
+            }
+            return e;
+        });
         updateTemplate(templateId, { exercises: updatedExercises });
     };
 
     const saveChanges = useCallback(() => {
-        if (template && initialTemplate) {
-            updateTemplate(template.id, { exercises: template.exercises });
-            router.back();
-        }
-    }, [template, initialTemplate, updateTemplate, router]);
+        router.back();
+    }, [router]);
 
     const addExercise = useCallback((exercise: Exercise) => {
         if (!template) return;
+        // Check if setsData needs init (if coming from search without it)
+        const exerciseWithSets = {
+            ...exercise,
+            id: `${exercise.id}-${Date.now()}`,
+            setsData: exercise.setsData || Array.from({ length: exercise.targetSets || 3 }, () => ({ reps: 0, weight: 0 }))
+        };
 
-        // Check if duplicate? Maybe allow duplicates for supersets, but distinct IDs needed.
-        // For now, let's just append.
-        // We need to ensure unique ID if adding same exercise multiple times
-        const newExercise = { ...exercise, id: `${exercise.id}-${Date.now()}` };
-
-        setTemplate(prev => {
-            if (!prev) return undefined;
-            return {
-                ...prev,
-                exercises: [...prev.exercises, newExercise]
-            }
-        });
-    }, [template]);
+        const updatedExercises = [...template.exercises, exerciseWithSets];
+        updateTemplate(templateId, { exercises: updatedExercises });
+    }, [template, templateId, updateTemplate]);
 
     return {
         template,
         removeExercise,
+        addSet,
+        removeSet,
+        updateSet,
         saveChanges,
         addExercise
     };

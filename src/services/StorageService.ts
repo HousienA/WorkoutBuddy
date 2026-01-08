@@ -21,13 +21,31 @@ export const StorageService = {
             if (jsonValue != null) {
                 return JSON.parse(jsonValue);
             } else {
-                // First launch: save defaults and return them
                 await StorageService.saveTemplates(DEFAULT_TEMPLATES);
                 return DEFAULT_TEMPLATES;
             }
         } catch (e) {
             console.error('Failed to load templates', e);
-            return DEFAULT_TEMPLATES; // Fallback
+            return DEFAULT_TEMPLATES;
+        }
+    },
+
+    saveCompletedWorkouts: async (workouts: any[]): Promise<void> => {
+        try {
+            const jsonValue = JSON.stringify(workouts);
+            await AsyncStorage.setItem('@completed_workouts', jsonValue);
+        } catch (e) {
+            console.error('Failed to save completed workouts', e);
+        }
+    },
+
+    loadCompletedWorkouts: async (): Promise<any[]> => {
+        try {
+            const jsonValue = await AsyncStorage.getItem('@completed_workouts');
+            return jsonValue != null ? JSON.parse(jsonValue) : [];
+        } catch (e) {
+            console.error('Failed to load completed workouts', e);
+            return [];
         }
     },
 };

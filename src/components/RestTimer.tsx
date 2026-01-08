@@ -1,9 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
-export default function RestTimer() {
-  const [seconds, setSeconds] = useState(60); 
+export interface RestTimerRef {
+  start: (seconds?: number) => void;
+}
+
+const RestTimer = forwardRef<RestTimerRef>((props, ref) => {
+  const [seconds, setSeconds] = useState(60);
   const [isActive, setIsActive] = useState(false);
+
+  useImperativeHandle(ref, () => ({
+    start: (newSeconds?: number) => {
+      if (newSeconds) setSeconds(newSeconds);
+      setIsActive(true);
+    }
+  }));
 
   useEffect(() => {
     let interval: number | null = null;
@@ -35,11 +46,11 @@ export default function RestTimer() {
     <View style={styles.container}>
       <Text style={styles.label}>Rest Timer</Text>
       <Text style={styles.time}>{seconds}s</Text>
-      
+
       <View style={styles.controls}>
         <TouchableOpacity onPress={removeTime} style={styles.smallButton}><Text>-</Text></TouchableOpacity>
-        <TouchableOpacity 
-          style={[styles.mainButton, isActive ? styles.stop : styles.start]} 
+        <TouchableOpacity
+          style={[styles.mainButton, isActive ? styles.stop : styles.start]}
           onPress={toggleTimer}
         >
           <Text style={styles.btnText}>{isActive ? 'PAUSE' : 'START REST'}</Text>
@@ -48,7 +59,9 @@ export default function RestTimer() {
       </View>
     </View>
   );
-}
+});
+
+export default RestTimer;
 
 const styles = StyleSheet.create({
   container: {

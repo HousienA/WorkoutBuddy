@@ -1,19 +1,21 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import RestTimer from '../src/components/RestTimer';
+import { ExerciseInfoModal } from '../src/components/ExerciseInfoModal';
+import RestTimer, { RestTimerRef } from '../src/components/RestTimer';
 import { useWorkout } from '../src/context/WorkoutContext';
+import { Exercise } from '../src/models/types';
 
 export default function WorkoutScreen() {
   const { templateId } = useLocalSearchParams();
   const router = useRouter();
-  const { getTemplate } = useWorkout();
-
+  const { getTemplate, finishWorkout } = useWorkout();
+  const timerRef = useRef<RestTimerRef>(null);
 
   const template = getTemplate(templateId as string);
-
-
   const [completedSets, setCompletedSets] = useState<Record<string, number>>({});
+  const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
 
   if (!template) {
     return (
@@ -26,11 +28,25 @@ export default function WorkoutScreen() {
     );
   }
 
+  const handleInfoPress = (exercise: Exercise) => {
+    setSelectedExercise(exercise);
+    setModalVisible(true);
+  };
+
   const handleSetComplete = (exerciseId: string) => {
     setCompletedSets(prev => ({
       ...prev,
       [exerciseId]: (prev[exerciseId] || 0) + 1
     }));
+    // Auto-start timer
+    if (timerRef.current) {
+      timerRef.current.start();
+    }
+  };
+
+  const handleFinish = () => {
+    finishWorkout(template);
+    router.back();
   };
 
   return (
@@ -42,11 +58,15 @@ export default function WorkoutScreen() {
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
           <View style={styles.exerciseCard}>
-            <Text style={styles.exerciseName}>{item.name}</Text>
-            <Text style={styles.exerciseDetails}>{item.sets} sets x {item.reps} reps @ {item.weight}kg</Text>
+            <TouchableOpacity onPress={() => handleInfoPress(item)}>
+              <Text style={styles.exerciseName}>{item.name}</Text>
+              <Text style={styles.exerciseDetails}>
+                {item.targetSets} sets • {item.setsData?.map(s => `${s.reps}x${s.weight}kg`).join(', ')}
+              </Text>
+            </TouchableOpacity>
 
             <View style={styles.setRow}>
-              <Text>Completed: {completedSets[item.id] || 0} / {item.sets}</Text>
+              <Text>Completed: {completedSets[item.id] || 0} / {item.targetSets}</Text>
               <TouchableOpacity
                 style={styles.checkButton}
                 onPress={() => handleSetComplete(item.id)}
@@ -57,11 +77,17 @@ export default function WorkoutScreen() {
           </View>
         )}
       />
-      <RestTimer />
+      <RestTimer ref={timerRef} />
 
-      <TouchableOpacity style={styles.finishButton} onPress={() => router.back()}>
+      <TouchableOpacity style={styles.finishButton} onPress={handleFinish}>
         <Text style={styles.finishText}>Finish Workout</Text>
       </TouchableOpacity>
+
+      <ExerciseInfoModal
+        exercise={selectedExercise}
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+      />
     </View>
   );
 }

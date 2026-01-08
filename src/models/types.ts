@@ -9,10 +9,12 @@ export interface Exercise {
     bodyPart?: string;
     target?: string; // specific muscle
     equipment?: string;
-    gifUrl?: string; // from ExerciseDB
-    sets: number; // target sets
-    reps: number; // target reps
-    weight: number; // target weight
+    gifUrl?: string; // animation
+    imageUrl?: string; // static image
+    videoUrl?: string; // video if available
+    instructions?: string[]; // step by step instructions
+    targetSets: number; // target sets count
+    setsData?: Set[]; // Array of actual sets with specific weight/reps
 }
 
 export interface WorkoutTemplate {
@@ -20,4 +22,15 @@ export interface WorkoutTemplate {
     name: string;
     exercises: Exercise[];
     muscles?: string;
+}
+
+export interface CompletedWorkout {
+    id: string;
+    templateId: string;
+    templateName: string;
+    date: string;
+    durationSeconds?: number;
+    exercisesCompleted?: number;
+    muscles?: string;
+    exercises?: Exercise[];
 }
