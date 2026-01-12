@@ -9,77 +9,126 @@ export default function HomeScreen() {
   const router = useRouter();
   const { templates, completedWorkouts, copyTemplate, createTemplate, deleteTemplate } = useWorkout();
 
+  // State för tidsperiod (Vecka/Månad)
   const [range, setRange] = useState<'Weekly' | 'Monthly'>('Weekly');
 
   const chartData = useMemo(() => {
+    // 1. Tidsfiltrering
     const now = new Date();
-    const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const oneMonthAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    // Återställ klockslag för att inkludera hela dagar
+    now.setHours(23, 59, 59, 999); 
+    
+    const oneWeekAgo = new Date(now);
+    oneWeekAgo.setDate(now.getDate() - 7);
+    oneWeekAgo.setHours(0, 0, 0, 0);
+
+    const oneMonthAgo = new Date(now);
+    oneMonthAgo.setDate(now.getDate() - 30);
+    oneMonthAgo.setHours(0, 0, 0, 0);
 
     const cutoff = range === 'Weekly' ? oneWeekAgo : oneMonthAgo;
 
-    const filtered = completedWorkouts.filter(w => new Date(w.date) >= cutoff);
+    // Filtrera pass baserat på datum
+    const filteredWorkouts = completedWorkouts.filter(w => {
+      const workoutDate = new Date(w.date);
+      return workoutDate >= cutoff && workoutDate <= now;
+    });
 
-    const counts = {
+    // 2. Räkna set för varje muskelgrupp
+    const counts: Record<string, number> = {
       Legs: 0,
       Chest: 0,
       Back: 0,
       Shoulders: 0,
-      Arms: 0
+      Biceps: 0,
+      Triceps: 0,
+      Abs: 0,
+      Other: 0
     };
 
-    filtered.forEach(w => {
-      if (w.exercises) {
+    filteredWorkouts.forEach(w => {
+      if (w.exercises && w.exercises.length > 0) {
         w.exercises.forEach((ex: any) => {
-          const sets = ex.targetSets || (ex.setsData ? ex.setsData.length : 0) || 0;
-          const target = (ex.bodyPart || ex.target || "").toLowerCase();
+          // Räkna antal set (prioritera utförda set, fallback till planerat)
+          const sets = (ex.setsData && ex.setsData.length > 0) ? ex.setsData.length : (ex.targetSets || 0);
+          
+          // Normalisera strängar för sökning
+          const target = (ex.target || "").toLowerCase();
+          const bodyPart = (ex.bodyPart || "").toLowerCase();
+          const name = (ex.name || "").toLowerCase();
 
-          if (target.includes('chest') || target.includes('pectoral')) counts.Chest += sets;
-          else if (target.includes('back') || target.includes('lat') || target.includes('trap')) counts.Back += sets;
-          else if (target.includes('leg') || target.includes('quad') || target.includes('hamstring') || target.includes('glute') || target.includes('calv') || target.includes('thigh')) counts.Legs += sets;
-          else if (target.includes('shoulder') || target.includes('delt')) counts.Shoulders += sets;
-          else if (target.includes('arm') || target.includes('bicep') || target.includes('tricep')) counts.Arms += sets;
+          // --- LOGIK FÖR KATEGORISERING ---
+          
+          // TRICEPS (Måste ligga före Arms/Shoulders för att inte missas)
+          if (target.includes('tricep') || name.includes('tricep') || name.includes('skull') || name.includes('dips') || name.includes('extension')) {
+            counts.Triceps += sets;
+          }
+          // BICEPS
+          else if (target.includes('bicep') || name.includes('curl') || name.includes('chin')) {
+            counts.Biceps += sets;
+          }
+          // CHEST (Bröst)
+          else if (target.includes('pectoral') || bodyPart.includes('chest') || name.includes('bench') || name.includes('chest') || name.includes('press') && !name.includes('shoulder')) {
+            counts.Chest += sets;
+          }
+          // SHOULDERS (Axlar)
+          else if (target.includes('delt') || bodyPart.includes('shoulder') || name.includes('shoulder') || name.includes('military') || name.includes('lateral') || name.includes('raise')) {
+            counts.Shoulders += sets;
+          }
+          // BACK (Rygg)
+          else if (target.includes('lat') || target.includes('spine') || target.includes('trap') || bodyPart.includes('back') || name.includes('row') || name.includes('pull')) {
+            counts.Back += sets;
+          }
+          // LEGS (Ben)
+          else if (target.includes('quad') || target.includes('hamstring') || target.includes('glute') || target.includes('calv') || bodyPart.includes('leg') || bodyPart.includes('thigh') || name.includes('squat') || name.includes('deadlift') || name.includes('lunge')) {
+            counts.Legs += sets;
+          }
+          // ABS (Mage)
+          else if (bodyPart.includes('waist') || target.includes('abs') || name.includes('crunch') || name.includes('plank')) {
+            counts.Abs += sets;
+          }
+          // ÖVRIGT
           else {
-            const name = (ex.name || "").toLowerCase();
-            if (name.includes('bench')) counts.Chest += sets;
-            else if (name.includes('squat') || name.includes('leg')) counts.Legs += sets;
-            else if (name.includes('curl')) counts.Arms += sets;
+            counts.Other += sets;
           }
         });
       } else if (w.muscles) {
+        // Fallback för gamla pass utan detaljerad data
         const muscles = w.muscles.toLowerCase();
-        if (muscles.includes('legs') || muscles.includes('quads')) counts.Legs += 3;
-        if (muscles.includes('chest')) counts.Chest += 3;
-        if (muscles.includes('back')) counts.Back += 3;
-        if (muscles.includes('shoulders')) counts.Shoulders += 3;
-        if (muscles.includes('arms') || muscles.includes('biceps')) counts.Arms += 3;
+        if (muscles.includes('legs')) counts.Legs += 3;
+        else if (muscles.includes('chest')) counts.Chest += 3;
+        else if (muscles.includes('back')) counts.Back += 3;
+        else if (muscles.includes('shoulder')) counts.Shoulders += 3;
+        else if (muscles.includes('bicep')) counts.Biceps += 3;
+        else if (muscles.includes('tricep')) counts.Triceps += 3;
+        else counts.Other += 3;
       }
     });
 
+    // 3. Formatera data för grafen
+    // Filtrera bort kategorier med 0 set för att hålla grafen ren
+    const labels = Object.keys(counts).filter(key => counts[key] > 0);
+    const data = labels.map(key => counts[key]);
+
+    if (labels.length === 0) {
+        return { labels: ["No Data"], datasets: [{ data: [0] }] };
+    }
+
     return {
-      labels: Object.keys(counts),
-      datasets: [{ data: Object.values(counts) }]
+      labels,
+      datasets: [{ data }]
     };
 
   }, [completedWorkouts, range]);
 
-  const handleCopy = (id: string) => {
-    copyTemplate(id);
-  };
-
-  const handleEdit = (id: string) => {
-    router.push(`/template/${id}/edit`);
-  };
-
+  // --- Handlers ---
+  const handleCopy = (id: string) => copyTemplate(id);
+  const handleEdit = (id: string) => router.push(`/template/${id}/edit`);
   const handleCreateNew = () => {
     const newId = createTemplate();
     router.push(`/template/${newId}/edit`);
   };
-
-  const handleDelete = (id: string) => {
-    console.log("UI: Deleting template directly:", id);
-    deleteTemplate(id);
-  };
+  const handleDelete = (id: string) => deleteTemplate(id);
 
   return (
     <View style={styles.container}>
@@ -88,6 +137,7 @@ export default function HomeScreen() {
         <Text style={styles.subtitle}>Ready to crush a workout?</Text>
       </View>
 
+      {/* STATS KORT */}
       <View style={styles.statsCard}>
         <View style={styles.statsHeader}>
           <View style={styles.statsTitleRow}>
@@ -111,20 +161,30 @@ export default function HomeScreen() {
           height={220}
           yAxisLabel=""
           yAxisSuffix=""
+          fromZero={true}
+          showValuesOnTopOfBars={true} // Visar siffran ovanför stapeln (hjälper dig se om det är mer än 33)
           chartConfig={{
             backgroundColor: "#fff",
             backgroundGradientFrom: "#fff",
             backgroundGradientTo: "#fff",
             decimalPlaces: 0,
-            color: (opacity = 1) => `rgba(0, 122, 255, ${opacity})`,
+            color: (opacity = 1) => `rgba(33, 150, 243, ${opacity})`,
             labelColor: (opacity = 1) => `rgba(0, 0, 0, ${opacity})`,
             style: { borderRadius: 16 },
-            barPercentage: 0.7,
+            barPercentage: 0.6,
+            fillShadowGradient: '#2196F3',
+            fillShadowGradientOpacity: 1,
+            propsForBackgroundLines: {
+                strokeWidth: 1,
+                stroke: "#e3e3e3",
+                strokeDasharray: ""
+            }
           }}
           style={{ marginVertical: 8, borderRadius: 16 }}
-          fromZero
         />
-        <Text style={styles.statsText}>{chartData.datasets[0].data.reduce((a, b) => a + b, 0)} muscle hits in this period ({range})</Text>
+        <Text style={styles.statsText}>
+            {chartData.datasets[0].data.reduce((a, b) => a + b, 0)} muscle hits in this period ({range})
+        </Text>
       </View>
 
       <Text style={styles.sectionHeader}>My Templates</Text>
@@ -147,7 +207,6 @@ export default function HomeScreen() {
                 </View>
               </TouchableOpacity>
             </Link>
-
             <View style={styles.actionButtons}>
               <TouchableOpacity style={styles.iconButton} onPress={() => handleEdit(String(item.id))}>
                 <Ionicons name="pencil" size={20} color="#007AFF" />
@@ -155,8 +214,6 @@ export default function HomeScreen() {
               <TouchableOpacity style={styles.iconButton} onPress={() => handleCopy(String(item.id))}>
                 <Ionicons name="copy-outline" size={20} color="#007AFF" />
               </TouchableOpacity>
-
-              {/* DELETE-KNAPPEN */}
               <TouchableOpacity style={styles.iconButton} onPress={() => handleDelete(String(item.id))}>
                 <Ionicons name="trash-outline" size={20} color="#FF3B30" />
               </TouchableOpacity>
@@ -185,7 +242,6 @@ const styles = StyleSheet.create({
   rangeText: { fontSize: 14, color: '#999', paddingHorizontal: 5 },
   rangeActive: { color: '#007AFF', fontWeight: 'bold' },
   rangeDivider: { color: '#ddd' },
-
   statsText: { fontSize: 14, color: '#666', marginTop: 10, textAlign: 'center' },
   sectionHeader: { fontSize: 22, fontWeight: 'bold', marginBottom: 15, color: '#1c1c1e' },
   listContent: { paddingBottom: 80 },
