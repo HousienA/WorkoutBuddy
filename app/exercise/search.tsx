@@ -84,7 +84,9 @@ export default function SearchExerciseScreen() {
                             )}
                             <View style={styles.itemInfo}>
                                 <Text style={styles.itemName}>{item.name}</Text>
-                                <Text style={styles.itemMeta}>{item.bodyPart} • {item.target}</Text>
+                                <Text style={styles.itemMeta}>
+                                    {[item.bodyPart, item.target].filter((s): s is string => !!s).map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' • ')}
+                                </Text>
                             </View>
                             <Ionicons name="add-circle-outline" size={24} color="#007AFF" />
                         </TouchableOpacity>

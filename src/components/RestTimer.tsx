@@ -1,3 +1,9 @@
+/**
+ * RestTimer.tsx
+ * 
+ * A reusable countdown timer component for tracking rest periods between sets.
+ * Can be controlled internally via UI or externally via refs (start, reset).
+ */
 import React, { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
@@ -6,18 +12,22 @@ export interface RestTimerRef {
 }
 
 const RestTimer = forwardRef<RestTimerRef>((props, ref) => {
+  const [defaultTime, setDefaultTime] = useState(60);
   const [seconds, setSeconds] = useState(60);
   const [isActive, setIsActive] = useState(false);
 
   useImperativeHandle(ref, () => ({
     start: (newSeconds?: number) => {
-      if (newSeconds) setSeconds(newSeconds);
+      // Always reset to the new time or default time when start is called externally (e.g. set finished)
+      const timeToSet = newSeconds || defaultTime;
+      setSeconds(timeToSet);
+      if (newSeconds) setDefaultTime(newSeconds); // Update default if provided
       setIsActive(true);
     }
   }));
 
   useEffect(() => {
-    let interval: number | null = null;
+    let interval: ReturnType<typeof setInterval> | null = null;
     if (isActive && seconds > 0) {
       interval = setInterval(() => {
         setSeconds((prev) => prev - 1);
@@ -31,12 +41,15 @@ const RestTimer = forwardRef<RestTimerRef>((props, ref) => {
   }, [isActive, seconds]);
 
   const toggleTimer = () => {
-    setIsActive(!isActive);
-  };
-
-  const resetTimer = () => {
-    setIsActive(false);
-    setSeconds(60);
+    if (isActive) {
+      // Pause
+      setIsActive(false);
+    } else {
+      // Start/Resume -> User requested reset on start
+      // "when i pause the rest timer and start it again it should reset"
+      setSeconds(defaultTime);
+      setIsActive(true);
+    }
   };
 
   const addTime = () => setSeconds(s => s + 10);
@@ -61,6 +74,8 @@ const RestTimer = forwardRef<RestTimerRef>((props, ref) => {
   );
 });
 
+
+RestTimer.displayName = 'RestTimer';
 export default RestTimer;
 
 const styles = StyleSheet.create({

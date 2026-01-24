@@ -1,3 +1,10 @@
+/**
+ * StorageService.ts
+ * 
+ * Handles general local storage operations using AsyncStorage.
+ * Used for persisting user data, templates, and other app settings/state
+ * that need to survive app restarts.
+ */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { WORKOUT_TEMPLATES as DEFAULT_TEMPLATES } from '../data/dummyData';
 import { WorkoutTemplate } from '../models/types';

@@ -1,5 +1,5 @@
-import { View, Text, Dimensions, StyleSheet } from 'react-native';
-import { BarChart, PieChart } from 'react-native-chart-kit';
+import { Dimensions, StyleSheet, Text, View } from 'react-native';
+import { PieChart } from 'react-native-chart-kit';
 
 const screenWidth = Dimensions.get('window').width;
 
@@ -37,12 +37,12 @@ export default function WeeklyStatsChart() {
 }
 
 const styles = StyleSheet.create({
-  container: { 
-    backgroundColor: 'white', 
-    borderRadius: 16, 
-    padding: 10, 
+  container: {
+    backgroundColor: 'white',
+    borderRadius: 16,
+    padding: 10,
     marginVertical: 10,
-    elevation: 3 
+    elevation: 3
   },
   header: { fontSize: 18, fontWeight: 'bold', marginBottom: 10, textAlign: 'center' }
 });

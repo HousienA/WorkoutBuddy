@@ -1,3 +1,9 @@
+/**
+ * useExerciseSearchViewModel.ts
+ * 
+ * View Model for the Exercise Search functionality.
+ * Handles searching, filtering, and pagination of exercises from the ExerciseService.
+ */
 import { useCallback, useState } from 'react';
 import { Exercise } from '../models/types';
 import { ExerciseService } from '../services/ExerciseService';

@@ -1,6 +1,12 @@
+/**
+ * workout.tsx
+ * 
+ * The active workout screen where users perform their workout.
+ * Displays exercises, tracks completed sets, and manages the rest timer.
+ */
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { FlatList, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { FlatList, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ExerciseInfoModal } from '../src/components/ExerciseInfoModal';
 import RestTimer, { RestTimerRef } from '../src/components/RestTimer';
 import { useWorkout } from '../src/context/WorkoutContext';
@@ -9,15 +15,26 @@ import { Exercise } from '../src/models/types';
 export default function WorkoutScreen() {
   const { templateId } = useLocalSearchParams();
   const router = useRouter();
-  const { getTemplate, finishWorkout } = useWorkout();
+  const { getTemplate, finishWorkout, updateTemplate } = useWorkout();
   const timerRef = useRef<RestTimerRef>(null);
 
-  const template = getTemplate(templateId as string);
+  const initialTemplate = getTemplate(templateId as string);
+
+  // Local state for exercises to allow editing during workout
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+
   const [completedSets, setCompletedSets] = useState<Record<string, number>>({});
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
 
-  if (!template) {
+  useEffect(() => {
+    if (initialTemplate) {
+      // Deep copy of exercises to avoid direct mutation issues and allow local edits
+      setExercises(JSON.parse(JSON.stringify(initialTemplate.exercises)));
+    }
+  }, [initialTemplate]);
+
+  if (!initialTemplate) {
     return (
       <View style={styles.container}>
         <Text style={styles.errorText}>Workout not found!</Text>
@@ -42,38 +59,104 @@ export default function WorkoutScreen() {
     if (timerRef.current) {
       timerRef.current.start();
     }
+    // Dismiss keyboard if open
+    Keyboard.dismiss();
+  };
+
+  const updateSetData = (exerciseId: string, setIndex: number, field: 'weight' | 'reps', value: string) => {
+    setExercises(currentExercises => {
+      return currentExercises.map(ex => {
+        if (ex.id === exerciseId && ex.setsData) {
+          const newSets = [...ex.setsData];
+          // Ensure set exists
+          if (!newSets[setIndex]) return ex;
+
+          newSets[setIndex] = { ...newSets[setIndex], [field]: parseFloat(value) || 0 };
+          return { ...ex, setsData: newSets };
+        }
+        return ex;
+      });
+    });
   };
 
   const handleFinish = () => {
-    finishWorkout(template);
+    // 1. Update the original template with the new exercise data (weights/reps) for next time
+    // We create a new object to ensure we send the latest state
+    const limit = (val: number) => isNaN(val) ? 0 : val;
+
+    // Sanitize before saving
+    const sanitizedExercises = exercises.map(ex => ({
+      ...ex,
+      setsData: ex.setsData?.map(s => ({
+        weight: limit(s.weight),
+        reps: limit(s.reps)
+      }))
+    }));
+
+    updateTemplate(initialTemplate.id, { exercises: sanitizedExercises });
+
+    // 2. Finish workout using the updated data so history reflects actual performance
+    finishWorkout({ ...initialTemplate, exercises: sanitizedExercises });
+
     router.back();
   };
 
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>{template.name}</Text>
+      <Text style={styles.title}>{initialTemplate.name}</Text>
 
       <FlatList
-        data={template.exercises}
+        data={exercises}
         keyExtractor={(item) => item.id}
+        keyboardShouldPersistTaps="handled" // Important for input + button interaction
+        contentContainerStyle={{ paddingBottom: 100 }}
         renderItem={({ item }) => (
           <View style={styles.exerciseCard}>
-            <TouchableOpacity onPress={() => handleInfoPress(item)}>
-              <Text style={styles.exerciseName}>{item.name}</Text>
-              <Text style={styles.exerciseDetails}>
-                {item.targetSets} sets • {item.setsData?.map(s => `${s.reps}x${s.weight}kg`).join(', ')}
+            <View style={styles.headerRow}>
+              <TouchableOpacity onPress={() => handleInfoPress(item)}>
+                <Text style={styles.exerciseName}>{item.name}</Text>
+              </TouchableOpacity>
+              <Text style={styles.completedCount}>
+                {completedSets[item.id] || 0} / {item.targetSets} sets done
               </Text>
+            </View>
+
+            {/* Editable Sets List */}
+            <View style={styles.setsContainer}>
+              {item.setsData?.map((set, index) => (
+                <View key={index} style={styles.validSetRow}>
+                  <Text style={styles.setLabel}>Set {index + 1}</Text>
+                  <View style={styles.inputGroup}>
+                    <TextInput
+                      style={styles.input}
+                      keyboardType="numeric"
+                      placeholder="kg"
+                      defaultValue={String(set.weight)}
+                      onChangeText={(val) => updateSetData(item.id, index, 'weight', val)}
+                    />
+                    <Text style={styles.unitText}>kg</Text>
+                  </View>
+                  <View style={styles.inputGroup}>
+                    <TextInput
+                      style={styles.input}
+                      keyboardType="numeric"
+                      placeholder="reps"
+                      defaultValue={String(set.reps)}
+                      onChangeText={(val) => updateSetData(item.id, index, 'reps', val)}
+                    />
+                    <Text style={styles.unitText}>reps</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <TouchableOpacity
+              style={styles.checkButton}
+              onPress={() => handleSetComplete(item.id)}
+            >
+              <Text style={styles.checkText}>Complete Set</Text>
             </TouchableOpacity>
 
-            <View style={styles.setRow}>
-              <Text>Completed: {completedSets[item.id] || 0} / {item.targetSets}</Text>
-              <TouchableOpacity
-                style={styles.checkButton}
-                onPress={() => handleSetComplete(item.id)}
-              >
-                <Text style={styles.checkText}>+ Set</Text>
-              </TouchableOpacity>
-            </View>
           </View>
         )}
       />
@@ -104,17 +187,29 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#eee'
   },
-  exerciseName: { fontSize: 18, fontWeight: 'bold' },
-  exerciseDetails: { fontSize: 14, color: '#666', marginVertical: 5 },
-  setRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
-  checkButton: { backgroundColor: '#4CD964', padding: 8, borderRadius: 5 },
+  headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  exerciseName: { fontSize: 18, fontWeight: 'bold', color: '#007AFF' },
+  completedCount: { fontSize: 14, color: '#666' },
+
+  setsContainer: { marginBottom: 15 },
+  validSetRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 8, justifyContent: 'space-between' },
+  setLabel: { width: 50, fontWeight: 'bold', color: '#555' },
+  inputGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'white', borderRadius: 8, borderWidth: 1, borderColor: '#ddd', paddingHorizontal: 5 },
+  input: { padding: 8, width: 60, textAlign: 'center' },
+  unitText: { marginRight: 5, color: '#999', fontSize: 12 },
+
+  checkButton: { backgroundColor: '#4CD964', padding: 12, borderRadius: 8, alignItems: 'center' },
   checkText: { color: 'white', fontWeight: 'bold' },
+
   finishButton: {
     backgroundColor: '#007AFF',
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
-    marginTop: 20
+    position: 'absolute',
+    bottom: 20,
+    left: 20,
+    right: 20
   },
   finishText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   button: { padding: 10, backgroundColor: '#ddd', alignSelf: 'center', marginTop: 20 },

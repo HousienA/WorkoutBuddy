@@ -1,3 +1,10 @@
+/**
+ * ExerciseService.ts
+ * 
+ * Manages exercise data and API interactions.
+ * Fetches exercises from the external API, handles caching/local storage of exercise data,
+ * and provides search functionality for exercises.
+ */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { BASE_URL, RAPID_API_HOST, RAPID_API_KEY } from '../constants/Api';
 import { Exercise } from '../models/types';
@@ -50,9 +57,9 @@ export const ExerciseService = {
             const mapped: Exercise[] = exercisesArray.slice(0, 50).map((item: any) => ({
                 id: item.exerciseId || item.id,
                 name: item.name,
-                bodyPart: item.bodyPart || 'unknown',
-                target: item.target || 'unknown',
-                equipment: item.equipment || 'unknown',
+                bodyPart: item.bodyPart,
+                target: item.target,
+                equipment: item.equipment,
                 imageUrl: item.imageUrl,
                 gifUrl: item.gifUrl || item.imageUrl,
                 videoUrl: item.videoUrl,

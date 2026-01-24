@@ -1,3 +1,10 @@
+/**
+ * WorkoutContext.tsx
+ * 
+ * Provides global state management for workouts and templates.
+ * Exposes methods to add, update, delete, and copy templates,
+ * as well as tracking completed workouts.
+ */
 import React, { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { WorkoutTemplate } from '../models/types';
 import { StorageService } from '../services/StorageService';

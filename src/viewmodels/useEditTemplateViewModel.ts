@@ -1,3 +1,10 @@
+/**
+ * useEditTemplateViewModel.ts
+ * 
+ * View Model for the Template Editing Screen.
+ * Manages the state and logic for creating or updating workout templates,
+ * including adding/removing exercises, reordering, and saving the template.
+ */
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { useWorkout } from '../context/WorkoutContext';
