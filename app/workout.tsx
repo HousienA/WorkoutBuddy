@@ -8,6 +8,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { ExerciseInfoModal } from '../src/components/ExerciseInfoModal';
+import { FinishWorkoutModal } from '../src/components/FinishWorkoutModal';
 import RestTimer, { RestTimerRef } from '../src/components/RestTimer';
 import { useWorkout } from '../src/context/WorkoutContext';
 import { Exercise } from '../src/models/types';
@@ -26,6 +27,7 @@ export default function WorkoutScreen() {
   const [completedSets, setCompletedSets] = useState<Record<string, number>>({});
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
   const [modalVisible, setModalVisible] = useState(false);
+  const [finishModalVisible, setFinishModalVisible] = useState(false);
 
   useEffect(() => {
     if (initialTemplate) {
@@ -79,12 +81,16 @@ export default function WorkoutScreen() {
     });
   };
 
-  const handleFinish = () => {
+  const onFinishPress = () => {
+    setFinishModalVisible(true);
+  };
+
+  const handleFinalSave = (data: { rating: number; notes: string; name: string }) => {
+    setFinishModalVisible(false);
+
     // 1. Update the original template with the new exercise data (weights/reps) for next time
-    // We create a new object to ensure we send the latest state
     const limit = (val: number) => isNaN(val) ? 0 : val;
 
-    // Sanitize before saving
     const sanitizedExercises = exercises.map(ex => ({
       ...ex,
       setsData: ex.setsData?.map(s => ({
@@ -95,8 +101,17 @@ export default function WorkoutScreen() {
 
     updateTemplate(initialTemplate.id, { exercises: sanitizedExercises });
 
-    // 2. Finish workout using the updated data so history reflects actual performance
-    finishWorkout({ ...initialTemplate, exercises: sanitizedExercises });
+    // 2. Finish workout with extra data
+    finishWorkout({
+      ...initialTemplate,
+      exercises: sanitizedExercises,
+      // Helper properties that might be used by finishWorkout or just passed through
+    }, data); // We need to update finishWorkout signature or pass partial object? 
+    // Actually finishWorkout in Context expects (template). We should update Context or just pass properties attached.
+    // Ideally we pass a combined object.
+
+    // Quick fix: Attach them to the template temporarily or update Context.
+    // Let's look at Context again.
 
     router.back();
   };
@@ -108,7 +123,7 @@ export default function WorkoutScreen() {
       <FlatList
         data={exercises}
         keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled" // Important for input + button interaction
+        keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 100 }}
         renderItem={({ item }) => (
           <View style={styles.exerciseCard}>
@@ -121,7 +136,6 @@ export default function WorkoutScreen() {
               </Text>
             </View>
 
-            {/* Editable Sets List */}
             <View style={styles.setsContainer}>
               {item.setsData?.map((set, index) => (
                 <View key={index} style={styles.validSetRow}>
@@ -162,7 +176,7 @@ export default function WorkoutScreen() {
       />
       <RestTimer ref={timerRef} />
 
-      <TouchableOpacity style={styles.finishButton} onPress={handleFinish}>
+      <TouchableOpacity style={styles.finishButton} onPress={onFinishPress}>
         <Text style={styles.finishText}>Finish Workout</Text>
       </TouchableOpacity>
 
@@ -170,6 +184,13 @@ export default function WorkoutScreen() {
         exercise={selectedExercise}
         visible={modalVisible}
         onClose={() => setModalVisible(false)}
+      />
+
+      <FinishWorkoutModal
+        visible={finishModalVisible}
+        onClose={() => setFinishModalVisible(false)}
+        onSave={handleFinalSave}
+        defaultName={`${initialTemplate.name} - ${new Date().toLocaleDateString()}`}
       />
     </View>
   );
@@ -206,10 +227,8 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 10,
     alignItems: 'center',
-    position: 'absolute',
-    bottom: 20,
-    left: 20,
-    right: 20
+    marginTop: 10,
+    marginBottom: 10
   },
   finishText: { color: 'white', fontSize: 18, fontWeight: 'bold' },
   button: { padding: 10, backgroundColor: '#ddd', alignSelf: 'center', marginTop: 20 },

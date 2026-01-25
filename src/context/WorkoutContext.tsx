@@ -21,7 +21,7 @@ interface WorkoutContextType {
     createTemplate: () => string;
     refreshTemplates: () => Promise<void>;
     completedWorkouts: any[];
-    finishWorkout: (template: WorkoutTemplate) => void;
+    finishWorkout: (template: WorkoutTemplate, extraData?: { rating: number; notes: string; name: string }) => void;
 }
 
 const WorkoutContext = createContext<WorkoutContextType | undefined>(undefined);
@@ -120,20 +120,20 @@ export const WorkoutProvider: React.FC<WorkoutProviderProps> = ({ children }) =>
         return newId;
     };
 
-    const finishWorkout = (template: WorkoutTemplate) => {
+    const finishWorkout = (template: WorkoutTemplate, extraData?: { rating: number; notes: string; name: string }) => {
         const completed = {
             id: Date.now().toString(),
             templateId: template.id,
             templateName: template.name,
             muscles: template.muscles,
             exercises: template.exercises,
-            date: new Date().toISOString()
+            date: new Date().toISOString(),
+            ...extraData // Spread the rating, notes, and name
         };
         const newHistory = [...completedWorkouts, completed];
         setCompletedWorkouts(newHistory);
         StorageService.saveCompletedWorkouts(newHistory);
     };
-
 
     return (
         <WorkoutContext.Provider

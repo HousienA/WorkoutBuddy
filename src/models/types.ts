@@ -33,4 +33,7 @@ export interface CompletedWorkout {
     exercisesCompleted?: number;
     muscles?: string;
     exercises?: Exercise[];
+    rating?: number; // 1-10
+    notes?: string;
+    name?: string; // Custom name or default
 }
