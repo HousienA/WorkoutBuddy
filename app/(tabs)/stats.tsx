@@ -121,35 +121,35 @@ export default function StatsScreen() {
 
           // --- LOGIK FÖR KATEGORISERING ---
 
-          // TRICEPS (Måste ligga före Arms/Shoulders för att inte missas)
+          // TRICEPS 
           if (target.includes('tricep') || name.includes('tricep') || name.includes('skull') || name.includes('dips') || name.includes('extension')) {
             counts.Triceps += sets;
           }
-          // BICEPS
+          // BICEPS 
           else if (target.includes('bicep') || name.includes('curl') || name.includes('chin')) {
             counts.Biceps += sets;
           }
-          // CHEST (Bröst)
+          // CHEST 
           else if (target.includes('pectoral') || bodyPart.includes('chest') || name.includes('bench') || name.includes('chest') || name.includes('press') && !name.includes('shoulder')) {
             counts.Chest += sets;
           }
-          // SHOULDERS (Axlar)
+          // SHOULDERS 
           else if (target.includes('delt') || bodyPart.includes('shoulder') || name.includes('shoulder') || name.includes('military') || name.includes('lateral') || name.includes('raise')) {
             counts.Shoulders += sets;
           }
-          // BACK (Rygg)
+          // BACK
           else if (target.includes('lat') || target.includes('spine') || target.includes('trap') || bodyPart.includes('back') || name.includes('row') || name.includes('pull')) {
             counts.Back += sets;
           }
-          // LEGS (Ben)
+          // LEGS
           else if (target.includes('quad') || target.includes('hamstring') || target.includes('glute') || target.includes('calv') || bodyPart.includes('leg') || bodyPart.includes('thigh') || name.includes('squat') || name.includes('deadlift') || name.includes('lunge')) {
             counts.Legs += sets;
           }
-          // ABS (Mage)
+          // ABS 
           else if (bodyPart.includes('waist') || target.includes('abs') || name.includes('crunch') || name.includes('plank')) {
             counts.Abs += sets;
           }
-          // ÖVRIGT
+          // OTHER
           else {
             counts.Other += sets;
           }
@@ -185,7 +185,7 @@ export default function StatsScreen() {
 
   // --- PROGRESS CHART LOGIC ---
 
-  // Get unique exercise names from history
+  // Get history of exercises you have done
   const availableExercises = useMemo(() => {
     const names = new Set<string>();
     completedWorkouts.forEach(w => {

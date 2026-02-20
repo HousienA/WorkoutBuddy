@@ -105,13 +105,7 @@ export default function WorkoutScreen() {
     finishWorkout({
       ...initialTemplate,
       exercises: sanitizedExercises,
-      // Helper properties that might be used by finishWorkout or just passed through
-    }, data); // We need to update finishWorkout signature or pass partial object? 
-    // Actually finishWorkout in Context expects (template). We should update Context or just pass properties attached.
-    // Ideally we pass a combined object.
-
-    // Quick fix: Attach them to the template temporarily or update Context.
-    // Let's look at Context again.
+    }, data);
 
     router.back();
   };
